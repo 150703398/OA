@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智工考勤 · ForgeHR OA — 工厂复杂多班次与跨日考勤系统</title>
+  <meta name="description" content="原创设计的制造工厂与办公混合场景人事考勤系统，支持双休(5天制)、大小周、6天制、多班次、跨日上班、跨日加班零点拆段、一键排班及 Docker Compose + PostgreSQL 部署。" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="login-screen" class="login-screen hidden">
+    <div class="login-panel">
+      <div class="login-brand">
+        <div class="brand-mark">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M19 3l2 2"/>
+          </svg>
+        </div>
+        <div>
+          <h1>智工考勤 · ForgeHR OA</h1>
+          <p class="login-sub">多班次 · 跨日上班 · 跨日加班 · 双休/大小周/6天制</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <div class="field">
+          <label for="login-email">企业邮箱 / 工号</label>
+          <input id="login-email" type="text" required value="admin@zhigong.cn" placeholder="如 admin@zhigong.cn 或 ZG001" />
+        </div>
+        <div class="field">
+          <label for="login-password">密码</label>
+          <input id="login-password" type="password" required value="123456" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">登录工作台</button>
+      </form>
+
+      <div class="demo-picker">
+        <div class="demo-picker-title">快捷体验角色（统一密码 123456 · PostgreSQL 实时数据）</div>
+        <div id="demo-accounts-grid" class="demo-grid"></div>
+      </div>
+    </div>
+  </div>
+
+    <div id="app-shell" class="app-shell hidden">
+    <div id="mobile-backdrop" class="mobile-backdrop hidden"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </div>
+        <div class="brand-text">
+          <strong>智工考勤 OA</strong>
+          <span>ForgeHR · PostgreSQL</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <div class="nav-group-label">总览与审批</div>
+        <button class="nav-item active" data-view="dashboard">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>工作台总览</span>
+        </button>
+        <button class="nav-item" data-view="approvals">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>审批中心</span>
+          <span id="nav-badge-pending" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="requests">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>
+          <span>请假 / 加班 / 补卡</span>
+        </button>
+
+                <div class="nav-group-label">工厂排班与考勤</div>
+        <button class="nav-item" data-view="rosters">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>
+          <span>智能排班矩阵</span>
+        </button>
+        <button class="nav-item" data-view="attendance">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+          <span>跨日考勤与测算</span>
+        </button>
+        <button class="nav-item" data-view="shifts">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>班次与轮班模板</span>
+        </button>
+
+        <div class="nav-group-label">组织与核算</div>
+        <button class="nav-item" data-view="employees">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>车间与员工档案</span>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>月结报表与封账</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>规则与部署信息</span>
+        </button>
+      </nav>
+
+           <div class="sidebar-footer">
+        <div class="user-mini" id="sidebar-user"></div>
+        <button id="btn-logout" class="btn-icon" title="退出登录">&rarr;</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-mobile-menu" class="btn-icon mobile-only" aria-label="菜单">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">工作台总览</h1>
+            <p id="page-subtitle" class="page-subtitle"></p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <label class="role-switcher">
+            <span class="role-switcher-label">切换身份</span>
+            <select id="quick-role-select"></select>
+          </label>
+          <button id="btn-quick-request" class="btn btn-primary btn-sm">+ 发起申请</button>
+        </div>
+      </header>
+      <main id="view-container" class="view-container"></main>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div id="modal-card" class="modal-card" style="max-width:600px;">
+      <div class="modal-header">
+        <h2 id="modal-title"></h2>
+        <button id="modal-close" class="btn-icon">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div> 
+
+    <div id="drawer-overlay" class="drawer-overlay hidden">
+    <div class="drawer-panel">
+      <div class="modal-header">
+        <h2 id="drawer-title"></h2>
+        <button id="drawer-close" class="btn-icon">&times;</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-root" class="toast-root"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
